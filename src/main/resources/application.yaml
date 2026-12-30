@@ -1,0 +1,39 @@
+spring:
+  application:
+    name: wikimedia-streaming
+
+server:
+  port: 8080
+
+sse:
+  enabled: true
+  async-enabled: true
+  max-connection: 5
+  shutdown-timeout: 10s
+  strict:
+    queue-capacity: 1
+    heartbeat-interval: 5s
+    max-duration: 10m
+    max-pause-duration: 30s
+  buffered:
+    queue-capacity: 64
+    heartbeat-interval: 5s
+    max-duration: 10m
+    max-pause-duration: 30s
+  events:
+    done-name: done
+    error-name: stream-error
+    error-message: upstream stream failed
+    heartbeat-comment: hb
+    state-name: stream-state
+    emit-state-events: true
+  logging:
+    enabled: true
+    items: true
+    log-errors: true
+    logger-name: sse.stream
+
+wikimedia:
+  stream-url: https://stream.wikimedia.org/v2/stream/recentchange
+  user-agent: wikimedia-streaming-sdk-demo/1.0 (https://example.org/wikimedia-streaming)
+  connect-timeout: 10s

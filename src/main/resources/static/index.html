@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Wikimedia SSE</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <script>
+    (function () {
+      const saved = localStorage.getItem('theme');
+      const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      if (saved === 'dark' || (!saved && prefersDark)) {
+        document.documentElement.classList.add('dark');
+      }
+    })();
+  </script>
+</head>
+<body>
+<div class="app-shell">
+  <!-- Desktop Collapsible Sidebar -->
+  <aside id="sidebar" class="sidebar" aria-label="Primary navigation">
+    <button id="sidebarToggle" class="brand-slot" title="Toggle sidebar">
+      <span class="brand-tile">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"/></svg>
+      </span>
+      <span class="sidebar-hide-collapsed">
+        <span class="brand-title" style="display:block">Wikimedia SSE</span>
+        <span class="brand-subtitle" style="display:block">Live Stream</span>
+      </span>
+    </button>
+
+    <nav class="sidebar-nav">
+      <div>
+        <div class="sidebar-section-label sidebar-hide-collapsed">Workspace</div>
+        <div class="nav-list">
+          <button class="nav-item active" data-view="console">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/></svg>
+            <span class="sidebar-hide-collapsed">Live Console</span>
+          </button>
+          <button class="nav-item" data-view="metrics">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+            <span class="sidebar-hide-collapsed">Throughput</span>
+          </button>
+          <button class="nav-item" data-view="lifecycle">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            <span class="sidebar-hide-collapsed">Lifecycle Log</span>
+          </button>
+        </div>
+      </div>
+    </nav>
+
+    <div class="sidebar-footer sidebar-hide-collapsed">
+      <div class="sidebar-footer-row">
+        <span>Active Streams</span>
+        <span class="font-mono" id="sidebarPool">0 / 5</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Mobile Navigation Drawer -->
+  <div id="drawerOverlay" class="drawer-overlay">
+    <div class="drawer-panel">
+      <button id="drawerClose" class="drawer-close" aria-label="Close navigation">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+      </button>
+      <div class="brand-slot">
+        <span class="brand-tile">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/></svg>
+        </span>
+        <div>
+          <div class="brand-title">Wikimedia SSE</div>
+          <div class="brand-subtitle">Live Stream</div>
+        </div>
+      </div>
+      <nav class="sidebar-nav">
+        <div class="nav-list">
+          <button class="nav-item active" data-view="console">Live Console</button>
+          <button class="nav-item" data-view="metrics">Throughput</button>
+          <button class="nav-item" data-view="lifecycle">Lifecycle Log</button>
+        </div>
+      </nav>
+    </div>
+  </div>
+
+  <!-- Main Column -->
+  <div class="main-column">
+    <!-- Top Bar -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <button id="mobileMenuBtn" class="btn btn-ghost btn-icon mobile-menu-btn" aria-label="Open menu">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="18" y2="18"/></svg>
+        </button>
+        <span class="brand-mark-sm">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/></svg>
+        </span>
+        <span class="topbar-title">wikimedia-streaming</span>
+        <span id="topStateBadge" class="badge badge-outline">
+          <span class="dot"></span>
+          <span>IDLE</span>
+        </span>
+      </div>
+
+      <div class="topbar-right">
+        <button id="refreshInfoBtn" class="btn btn-ghost btn-icon" title="Refresh active streams">
+          <svg id="refreshIcon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+        </button>
+        <span class="v-divider"></span>
+        <button id="themeToggle" class="btn btn-ghost btn-icon" title="Toggle theme">
+          <svg id="iconMoon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+          <svg id="iconSun" class="sun-icon hidden" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Scrollable Main Content -->
+    <div class="content-scroll">
+      <div class="content-inner">
+        <!-- Page Header -->
+        <div class="page-header">
+          <div>
+            <h1 id="pageTitle">Live Console</h1>
+            <p id="pageSubtitle" class="page-subtitle">Real-time Wikimedia Recent Changes stream.</p>
+          </div>
+          <div class="header-actions">
+            <button id="clearBtn" class="btn btn-outline btn-sm">Clear</button>
+          </div>
+        </div>
+
+        <!-- Status Alert Banner -->
+        <div id="alertBanner" class="alert hidden" role="status">
+          <div class="alert-inner">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg>
+            <span id="alertText"></span>
+          </div>
+          <button id="alertClose" class="btn btn-ghost btn-icon-sm" aria-label="Dismiss">×</button>
+        </div>
+
+        <!-- Compact KPI Row -->
+        <section class="kpi-grid">
+          <div class="card kpi-card">
+            <div class="kpi-top">
+              <span class="kpi-label">State</span>
+              <span class="icon-chip chip-info">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+              </span>
+            </div>
+            <div class="kpi-value-row">
+              <span id="kpiState" class="kpi-value">IDLE</span>
+            </div>
+            <div id="kpiStateCaption" class="kpi-caption">Not connected</div>
+          </div>
+
+          <div class="card kpi-card">
+            <div class="kpi-top">
+              <span class="kpi-label">Events</span>
+              <span class="icon-chip chip-success">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+              </span>
+            </div>
+            <div class="kpi-value-row">
+              <span id="kpiCount" class="kpi-value font-mono">0</span>
+            </div>
+            <div id="kpiRateCaption" class="kpi-caption">0.0 events/sec</div>
+          </div>
+
+          <div class="card kpi-card">
+            <div class="kpi-top">
+              <span class="kpi-label">Mode</span>
+              <span class="icon-chip chip-purple">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+              </span>
+            </div>
+            <div class="kpi-value-row">
+              <span id="kpiMode" class="kpi-value">BUFFERED</span>
+            </div>
+            <div id="kpiQueueCaption" class="kpi-caption">Queue capacity: 64</div>
+          </div>
+
+          <div class="card kpi-card">
+            <div class="kpi-top">
+              <span class="kpi-label">Heartbeats</span>
+              <span class="icon-chip chip-warning">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
+              </span>
+            </div>
+            <div class="kpi-value-row">
+              <span id="kpiHeartbeats" class="kpi-value font-mono">0</span>
+            </div>
+            <div id="kpiPoolCaption" class="kpi-caption">Active pool: 0 / 5</div>
+          </div>
+        </section>
+
+        <!-- VIEW: CONSOLE -->
+        <section id="view-console" class="view-section">
+          <!-- Controls Card -->
+          <div class="card">
+            <div class="card-body">
+              <div class="controls-grid">
+                <div class="field col-3">
+                  <label>Execution</label>
+                  <div class="segmented" role="group" aria-label="Execution Mode">
+                    <button type="button" class="seg-btn active" data-api="async">Async</button>
+                    <button type="button" class="seg-btn" data-api="sync">Sync</button>
+                  </div>
+                </div>
+
+                <div class="field col-3">
+                  <label>Delivery</label>
+                  <div class="segmented" role="group" aria-label="Delivery Mode">
+                    <button type="button" class="seg-btn active" data-mode="buffered">Buffered</button>
+                    <button type="button" class="seg-btn" data-mode="strict">Strict</button>
+                  </div>
+                </div>
+
+                <div class="field col-2">
+                  <label for="wikiInput">Wiki</label>
+                  <select id="wikiInput" class="select">
+                    <option value="enwiki" selected>enwiki</option>
+                    <option value="all">all</option>
+                    <option value="wikidatawiki">wikidatawiki</option>
+                    <option value="commonswiki">commonswiki</option>
+                    <option value="dewiki">dewiki</option>
+                    <option value="frwiki">frwiki</option>
+                    <option value="jawiki">jawiki</option>
+                  </select>
+                </div>
+
+                <div class="field col-2">
+                  <label for="maxEventsInput">Max Events</label>
+                  <input id="maxEventsInput" class="input font-mono" type="number" min="0" value="0" />
+                </div>
+
+                <div class="field col-2">
+                  <label for="delayInput">Delay (ms)</label>
+                  <input id="delayInput" class="input font-mono" type="number" min="0" max="10000" step="50" value="0" />
+                </div>
+
+                <div class="field col-6">
+                  <label for="serverQueryInput">Search</label>
+                  <div class="input-icon-wrap">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                    <input id="serverQueryInput" class="input" type="text" placeholder="Filter by title, comment, or user..." />
+                  </div>
+                </div>
+
+                <div class="field col-6" style="justify-content:flex-end;height:100%">
+                  <div class="checkbox-row" style="height:34px">
+                    <label class="check-label">
+                      <input id="hideBotsInput" type="checkbox" checked />
+                      <span>Hide bots</span>
+                    </label>
+                    <label class="check-label" id="autoStartWrap">
+                      <input id="autoStartInput" type="checkbox" checked />
+                      <span>Auto-start</span>
+                    </label>
+                  </div>
+                </div>
+              </div>
+
+              <div class="lifecycle-bar">
+                <div class="lifecycle-actions">
+                  <button id="connectBtn" class="btn btn-primary">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+                    <span>Connect</span>
+                  </button>
+                  <button id="startBtn" class="btn btn-outline" disabled>Start</button>
+                  <button id="pauseBtn" class="btn btn-outline" disabled>Pause</button>
+                  <button id="resumeBtn" class="btn btn-outline" disabled>Resume</button>
+                  <button id="endBtn" class="btn btn-destructive" disabled>End</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Split Feed + Lifecycle Panel -->
+          <div class="split-grid">
+            <!-- Data Table Card -->
+            <div class="card">
+              <div class="card-header">
+                <h2 class="card-title">Edits</h2>
+                <div class="input-icon-wrap" style="width:200px">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                  <input id="clientFilterInput" class="input" style="height:29px;font-size:11.5px" type="text" placeholder="Filter..." />
+                </div>
+              </div>
+              <div class="card-body-flush table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Seq</th>
+                      <th>Wiki</th>
+                      <th>Title</th>
+                      <th>User</th>
+                      <th>Type</th>
+                      <th>Time</th>
+                    </tr>
+                  </thead>
+                  <tbody id="eventsTbody">
+                    <tr><td colspan="6" class="empty-state">Click <strong>Connect</strong> to start streaming.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Live Lifecycle Feed -->
+            <div class="card">
+              <div class="card-header">
+                <h2 class="card-title">Lifecycle</h2>
+              </div>
+              <div id="lifecycleLogList" class="log-list">
+                <div class="empty-state">No events yet.</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW: METRICS -->
+        <section id="view-metrics" class="view-section hidden">
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Throughput (events / sec)</h2>
+            </div>
+            <div class="card-body">
+              <div class="chart-wrap">
+                <svg id="throughputChart" viewBox="0 0 800 200" width="100%" height="100%" preserveAspectRatio="none"></svg>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Session Summary</h2>
+            </div>
+            <div class="card-body">
+              <div class="kv-grid">
+                <div class="kv-row"><span class="kv-key">Strict capacity</span><span class="kv-val">1</span></div>
+                <div class="kv-row"><span class="kv-key">Buffered capacity</span><span class="kv-val" id="metricBufferedCap">64</span></div>
+                <div class="kv-row"><span class="kv-key">Sequence gaps</span><span class="kv-val" id="metricSeqGap">0</span></div>
+                <div class="kv-row"><span class="kv-key">Average interval</span><span class="kv-val" id="metricAvgInterval">—</span></div>
+                <div class="kv-row"><span class="kv-key">Elapsed</span><span class="kv-val" id="metricElapsed">0s</span></div>
+                <div class="kv-row"><span class="kv-key">Visible rows</span><span class="kv-val" id="metricFiltered">0 / 0</span></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW: LIFECYCLE -->
+        <section id="view-lifecycle" class="view-section hidden">
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Lifecycle Timeline</h2>
+            </div>
+            <div id="lifecycleFullList" class="log-list" style="max-height:560px">
+              <div class="empty-state">No events yet.</div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Command Palette Modal (Ctrl+K) -->
+<div id="cmdModal" class="modal-overlay" role="dialog" aria-modal="true" aria-label="Command palette">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="input-icon-wrap" style="flex:1">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input id="cmdSearch" class="input" style="height:30px;font-size:12px" type="text" placeholder="Type a command..." />
+      </div>
+      <button id="cmdClose" class="btn btn-ghost btn-icon-sm">×</button>
+    </div>
+    <div id="cmdList" class="modal-body"></div>
+  </div>
+</div>
+
+<script src="/app.js"></script>
+</body>
+</html>
